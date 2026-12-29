@@ -6,8 +6,9 @@
 
 - **並排看不同機器的 agent**：右邊多一塊區域，可以開關、換 agent、往右或往下分割、放大、關閉。最右緣的小按鈕負責開關。
 - **agent 完成或需要回覆時，herdr 視窗跳到最上層**：縮到最小也會展開。鍵盤留在原本的程式，不會把正在打的字送進 agent。
+- **Files 面板直接預覽圖片和 Markdown**：遠端機器上的檔案也可以。點圖片或「放大」會開大視窗，Markdown 可以切回原始碼。
 
-這兩個功能只在 `pair` 版面（設定裡叫「並排兩個 agent」）生效。
+這些功能只在 `pair` 版面（設定裡叫「並排兩個 agent」）生效。
 
 ## 安裝
 
@@ -46,6 +47,13 @@ node export.mjs
 | `layouts/pair.json` | 版面 |
 | `mods/side-view/` | 右邊區域的按鈕、清單、分割 |
 | `mods/desktop-toast/` | 視窗內提示，以及把視窗叫到最上層（`raise.ps1`） |
+| `mods/files-preview/` | 有預覽的 Files 面板 |
+
+## 預覽的限制
+
+- 圖片支援 png、jpg、gif、webp、bmp、svg，上限 6 MB。
+- PDF、HTML，以及 Markdown 裡嵌的圖片不會顯示。
+- 看過的圖片會在本機暫存最近 10 張，位置是 herdr 資料夾的 `data/files-preview/`。
 
 ## 授權
 

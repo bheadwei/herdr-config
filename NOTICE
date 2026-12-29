@@ -5,7 +5,9 @@ Parts of this repository are modified copies of files from Herdr, licensed
 under the Apache License 2.0 (see LICENSE):
 
 - layouts/pair.json: from layouts/main.json. Adds the side area and its button,
-  and uses the desktop-toast mod.
+  and uses the desktop-toast and files-preview mods.
+- mods/files-preview/main.js, preview.js and the .svg icons: from mods/files/.
+  Shows pictures and rendered Markdown, also from other machines.
 - mods/desktop-toast/main.js: from mods/toast/main.js. Raises the Herdr window
   and shows which agent finished or needs a reply.
 
