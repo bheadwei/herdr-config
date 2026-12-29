@@ -1,10 +1,10 @@
-// Based on Herdr's own Files panel (Apache-2.0). Changed: pictures and rendered Markdown, also from other machines, a larger view, and a menu to copy paths, create and upload files.
+// Based on Herdr's own Files panel (Apache-2.0). Changed: pictures and rendered Markdown, also from other machines, a larger view, and a menu to copy paths, create, upload and delete files.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, focused, exec, watchFolder, theme, settings, window, props, openOverlay, closeOverlay, shared, setShared, notify } from "herdr";
 import { Preview } from "./preview.js";
-import { absolute, copiedFiles, isTemporary, under, upload } from "./actions.js";
-import { Menu, NameDialog, REQUEST, openMenu } from "./dialogs.js";
+import { absolute, copiedFiles, isTemporary, remove, under, upload } from "./actions.js";
+import { DeleteDialog, Menu, NameDialog, REQUEST, openMenu } from "./dialogs.js";
 
 // The panels share data in one VM, but their host tasks belong to separate copies.
 const scans = globalThis[Symbol.for("herdr.repoStatus.v2")] ??= new Map();
@@ -88,11 +88,12 @@ export default class Files extends View {
   init(_props, cx) {
     if (props()?.menu) { this.overlay = new Menu(cx); return; }
     if (props()?.create) { this.overlay = new NameDialog(cx); return; }
+    if (props()?.remove) { this.overlay = new DeleteDialog(cx); return; }
     this.preview = new Preview();
     const view = props()?.view;
     if (view) { this.large = view; this.preview.raw = view.raw; this.preview.open(view.path, view.on, cx, view.picture); return; }
     this.id = `${Date.now()}-${Math.random()}`;
-    this.uploads = 0;
+    this.uploads = this.deletes = 0;
     this.saved = new Map();
     this.treeScroll = ScrollHandle.new();
     this.entries = new Map(); this.folders = new Set(); this.pending = new Set(); this.marks = {};
@@ -258,6 +259,7 @@ export default class Files extends View {
     setShared(REQUEST, null);
     const context = this.context;
     if (request.action === "copied") { notify({ title: "已複製", body: request.text, level: "success", timeout: 2500 }); return; }
+    if (request.action === "delete") { this.delete(request, cx); return; }
     if (request.key !== context.key) return;
     if (request.action === "created") cx.spawn(async cx => { await this.reveal(request.folder, context); cx.notify(); });
     if (request.action === "paste") this.upload(async () => {
@@ -287,6 +289,27 @@ export default class Files extends View {
         await this.reveal(folder, context);
       } catch (e) { notify({ title: "檔案沒有放進去", body: String(e?.message ?? e), level: "error" }); }
       finally { this.uploads--; cx.notify(); }
+    });
+  }
+
+  delete({ root, path, on, dir, key }, cx) {
+    const name = path.split("/").pop(), folder = path.split("/").slice(0, -1).join("/");
+    this.deletes++;
+    cx.spawn(async cx => {
+      try {
+        await remove(absolute(root, path, on), dir, on);
+        notify({ title: `已刪除 ${name}`, level: "success", timeout: 3000 });
+      } catch (e) { notify({ title: `${name} 沒有刪除，或只刪掉一部分`, body: String(e?.message ?? e), level: "error" }); }
+      finally {
+        this.deletes--;
+        const context = this.context;
+        if (context.key === key) {
+          // 已經不在的資料夾如果還算展開，整個清單會讀取失敗。
+          for (const open of [...this.folders]) if (open === path || open.startsWith(path + "/")) { this.folders.delete(open); this.entries.delete(open); }
+          await this.reveal(folder, context);
+        }
+        cx.notify();
+      }
     });
   }
 
@@ -351,6 +374,7 @@ export default class Files extends View {
         .when(Boolean(this.error) || !this.entries.get("")?.length, el => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.error || (this.loading ? "Loading files…" : this.root ? "No files" : "No folder"))))
         .when(this.limited, el => el.child(div().p(8).text_size(11).text_color(t.dim).child("File list limited to 500 entries per folder and 5,000 total")))))
       .when(Boolean(this.file), el => el.child(this.preview.body(expand)))
-      .when(this.uploads > 0, el => el.child(div().flex_none().px(14).py(7).border_t(1).border_color(t.border).text_size(12).text_color(t.muted).child("正在複製檔案…")));
+      .when(this.uploads > 0, el => el.child(div().flex_none().px(14).py(7).border_t(1).border_color(t.border).text_size(12).text_color(t.muted).child("正在複製檔案…")))
+      .when(this.deletes > 0, el => el.child(div().flex_none().px(14).py(7).border_t(1).border_color(t.border).text_size(12).text_color(t.muted).child("正在刪除…")));
   }
 }

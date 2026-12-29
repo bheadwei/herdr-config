@@ -102,6 +102,17 @@ export async function upload(files, dir, on) {
   }
 }
 
+const RECYCLE = "Add-Type -AssemblyName Microsoft.VisualBasic; $files = [Microsoft.VisualBasic.FileIO.FileSystem]; "
+  + "if ($in.dir) { $files::DeleteDirectory($in.path, 'OnlyErrorDialogs', 'SendToRecycleBin') } else { $files::DeleteFile($in.path, 'OnlyErrorDialogs', 'SendToRecycleBin') }";
+
+/** 這台 Windows 移到資源回收筒；其他機器直接刪除，救不回來。 */
+export async function remove(path, dir, on) {
+  const r = isWindows(on)
+    ? await powershell(RECYCLE, { path, dir }, { timeout: TEN_MINUTES })
+    : await exec("rm", ["-rf", "--", path], { on, timeout: TEN_MINUTES });
+  if (r.code !== 0) throw failure(r);
+}
+
 /** 檔案總管按 Ctrl+C 複製的檔案；沒有的話是空陣列。 */
 export async function copiedFiles() {
   const r = await powershell("Add-Type -AssemblyName System.Windows.Forms; foreach ($p in [Windows.Forms.Clipboard]::GetFileDropList()) { [Console]::Write($p + [char]0) }", {});

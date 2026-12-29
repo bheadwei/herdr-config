@@ -1,4 +1,4 @@
-// 右鍵選單，以及輸入新名稱的視窗。都是這個 mod 另外開的 overlay，用 shared 把結果交回面板。
+// 右鍵選單、輸入新名稱的視窗，以及刪除前的確認。都是這個 mod 另外開的 overlay，用 shared 把結果交回面板。
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { props, theme, closeOverlay, openOverlay, setShared } from "herdr";
@@ -19,12 +19,19 @@ const items = target => [
   ["file", "新增檔案…"],
   ["folder", "新增資料夾…"],
   ...(isWindows(null) ? [["paste", "貼上檔案總管複製的檔案"]] : []),
+  ...(target.path ? [null, ["delete", "刪除…"]] : []),
 ];
 
 export function openMenu(target) {
   const height = items(target).reduce((n, item) => n + (item ? ROW : LINE), 2 * PAD);
   openOverlay({ mod: "files-preview", kind: "popup", width: 230, height, props: { menu: target } });
 }
+
+const button = (id, label, colors, act) => h_flex().id(id).h(32).px(14).items_center().rounded(8).border_1()
+  .border_color(colors.border).bg(colors.background).text_color(colors.text)
+  .text_size(12.5).cursor_pointer().hover(s => s.opacity(0.88)).on_click(act).child(label);
+const plain = t => ({ border: t.input, background: t.raised, text: t.foreground });
+const place = target => `${target.on ? `${target.on}：` : ""}`;
 
 export class Menu {
   constructor(cx) {
@@ -40,6 +47,7 @@ export class Menu {
     if (text !== undefined) { cx.write_to_clipboard(text); reply(target, "copied", { text }); }
     else if (action === "paste") reply(target, "paste", { folder });
     closeOverlay(overlay);
+    if (action === "delete") openOverlay({ mod: "files-preview", kind: "dialog", width: 440, height: 190, props: { remove: target } });
     if (action === "file" || action === "folder") {
       openOverlay({ mod: "files-preview", kind: "dialog", width: 420, height: 206, props: { create: { ...target, folder, kind: action } } });
     }
@@ -60,6 +68,7 @@ export class Menu {
       .children(list.map(item => item
         ? h_flex().id(`files-menu-${item[0]}`).h(ROW).flex_none().px(9).items_center().rounded(7).cursor_pointer().hover(s => s.bg(t.hover))
           .when(item === choices[this.at], el => el.bg(t.selected))
+          .when(item[0] === "delete", el => el.text_color(t.ansi1))
           .on_click((_e, cx) => this.choose(item[0], cx)).child(item[1])
         : div().mx(7).my(4).h(1).flex_none().bg(t.border)));
   }
@@ -96,17 +105,36 @@ export class NameDialog {
 
   render(t) {
     const { create: target, overlay } = props();
-    const button = (id, label, primary, act) => h_flex().id(id).h(32).px(14).items_center().rounded(8).border_1()
-      .border_color(primary ? t.solid : t.input).bg(primary ? t.solid : t.raised).text_color(primary ? t.solid_foreground : t.foreground)
-      .text_size(12.5).cursor_pointer().hover(s => s.opacity(0.88)).on_click(act).child(label);
     return v_flex().id("files-name").track_focus(this.handle).size_full().p(18).bg(t.popover).text_color(t.foreground)
       .on_key_down((e, cx) => { if (e.key === "escape") { closeOverlay(overlay); cx.stop_propagation(); } })
       .child(div().text_size(15).font_semibold().child(target.kind === "folder" ? "新增資料夾" : "新增檔案"))
-      .child(div().pt(4).pb(12).text_size(11.5).text_color(t.dim).truncate().child(`${target.on ? `${target.on}：` : ""}${absolute(target.root, target.folder, target.on)}`))
+      .child(div().pt(4).pb(12).text_size(11.5).text_color(t.dim).truncate().child(place(target) + absolute(target.root, target.folder, target.on)))
       .child(Input.new(this.input).h(36).px(10).rounded(9).border_1().border_color(this.error ? t.ansi1 : t.accent).bg(t.background).text_size(12.8).text_color(t.foreground))
       .child(div().h(20).pt(4).text_size(11.5).text_color(t.ansi1).truncate().child(this.error ?? ""))
       .child(h_flex().pt(8).gap(8).justify_end()
-        .child(button("files-name-cancel", "取消", false, () => closeOverlay(overlay)))
-        .child(button("files-name-ok", this.busy ? "新增中…" : "新增", true, (_e, cx) => this.submit(cx))));
+        .child(button("files-name-cancel", "取消", plain(t), () => closeOverlay(overlay)))
+        .child(button("files-name-ok", this.busy ? "新增中…" : "新增", { border: t.solid, background: t.solid, text: t.solid_foreground }, (_e, cx) => this.submit(cx))));
+  }
+}
+
+// Enter 不會確認，避免在選單按 Enter 時連按兩下就刪掉。
+export class DeleteDialog {
+  constructor(cx) {
+    this.handle = cx.focus_handle();
+    this.handle.focus();
+  }
+
+  render(t) {
+    const { remove: target, overlay } = props(), { root, path, on, dir } = target;
+    const warning = isWindows(on) ? "會移到資源回收筒。" : "會直接刪除，沒辦法復原。";
+    const confirm = () => { reply(target, "delete", { root, path, on, dir }); closeOverlay(overlay); };
+    return v_flex().id("files-delete").track_focus(this.handle).size_full().p(18).bg(t.popover).text_color(t.foreground)
+      .on_key_down((e, cx) => { if (e.key === "escape") { closeOverlay(overlay); cx.stop_propagation(); } })
+      .child(div().text_size(15).font_semibold().truncate().child(`刪除${dir ? "資料夾" : "檔案"}「${base(path)}」？`))
+      .child(div().pt(6).text_size(11.5).text_color(t.dim).truncate().child(place(target) + absolute(root, path, on)))
+      .child(div().pt(12).text_size(12.8).child(`${dir ? "資料夾和裡面所有內容" : "這個檔案"}${warning}`))
+      .child(h_flex().flex_1().items_end().gap(8).justify_end()
+        .child(button("files-delete-cancel", "取消", plain(t), () => closeOverlay(overlay)))
+        .child(button("files-delete-ok", "刪除", { border: t.ansi1, background: t.ansi1, text: t.background }, confirm)));
   }
 }
