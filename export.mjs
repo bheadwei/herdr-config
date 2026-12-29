@@ -11,7 +11,7 @@ const herdr = process.env.HERDR_APP_HOME ?? join(homedir(), ".config", "herdr-ap
 const files = {
   "side-view": ["main.js", "tree.js", "mod.json"],
   "desktop-toast": ["main.js", "raise.ps1", "mod.json"],
-  "files-preview": ["main.js", "preview.js", "picture.js", "mod.json", "chevron-down.svg", "chevron-right.svg", "file.svg", "folder.svg"],
+  "files-preview": ["main.js", "preview.js", "picture.js", "actions.js", "dialogs.js", "mod.json", "chevron-down.svg", "chevron-right.svg", "file.svg", "folder.svg"],
 };
 for (const [mod, names] of Object.entries(files)) {
   mkdirSync(join(repo, "mods", mod), { recursive: true });

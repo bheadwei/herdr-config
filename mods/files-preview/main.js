@@ -1,8 +1,10 @@
-// Based on Herdr's own Files panel (Apache-2.0). Changed: pictures and rendered Markdown, also from other machines, and a larger view.
+// Based on Herdr's own Files panel (Apache-2.0). Changed: pictures and rendered Markdown, also from other machines, a larger view, and a menu to copy paths, create and upload files.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, focused, exec, watchFolder, theme, settings, window, props, openOverlay, closeOverlay } from "herdr";
+import { spaces, panes, focused, exec, watchFolder, theme, settings, window, props, openOverlay, closeOverlay, shared, setShared, notify } from "herdr";
 import { Preview } from "./preview.js";
+import { absolute, copiedFiles, isTemporary, under, upload } from "./actions.js";
+import { Menu, NameDialog, REQUEST, openMenu } from "./dialogs.js";
 
 // The panels share data in one VM, but their host tasks belong to separate copies.
 const scans = globalThis[Symbol.for("herdr.repoStatus.v2")] ??= new Map();
@@ -55,7 +57,6 @@ function location() {
   return { cwd: pane?.cwd || f?.cwd || space?.folder, on, space: space?.id };
 }
 const key = () => JSON.stringify(location());
-const under = (root, path) => `${root.endsWith("/") ? root : root + "/"}${path}`;
 const PER_FOLDER = 500, TOTAL = 5000;
 
 async function directory(path, on) {
@@ -85,9 +86,13 @@ async function directory(path, on) {
 
 export default class Files extends View {
   init(_props, cx) {
+    if (props()?.menu) { this.overlay = new Menu(cx); return; }
+    if (props()?.create) { this.overlay = new NameDialog(cx); return; }
     this.preview = new Preview();
     const view = props()?.view;
     if (view) { this.large = view; this.preview.raw = view.raw; this.preview.open(view.path, view.on, cx, view.picture); return; }
+    this.id = `${Date.now()}-${Math.random()}`;
+    this.uploads = 0;
     this.saved = new Map();
     this.treeScroll = ScrollHandle.new();
     this.entries = new Map(); this.folders = new Set(); this.pending = new Set(); this.marks = {};
@@ -133,7 +138,7 @@ export default class Files extends View {
 
   async loadFolder(path, context) {
     const { on, cwd: root } = context;
-    const entries = await directory(path ? under(root, path) : root, on);
+    const entries = (await directory(under(root, path), on)).filter(e => !isTemporary(e.name));
     if (!this.current(context) || (path && !this.folders.has(path))) return;
     const used = [...this.entries.entries()].filter(([p]) => p !== path).reduce((n, [, e]) => n + e.length, 0);
     this.entries.set(path, entries.slice(0, Math.max(0, Math.min(PER_FOLDER, TOTAL - used))).sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name)));
@@ -241,6 +246,50 @@ export default class Files extends View {
     else this.preview.clear();
   }
 
+  target(path, dir) {
+    return { from: this.id, key: this.context.key, root: this.root, on: this.on, path, dir };
+  }
+
+  // 選單和視窗關掉後它們的工作會中斷，所以結果由面板接手。
+  takeRequest(cx) {
+    const request = shared(REQUEST);
+    if (request?.from !== this.id || request.id === this.lastRequest) return;
+    this.lastRequest = request.id;
+    setShared(REQUEST, null);
+    const context = this.context;
+    if (request.action === "copied") { notify({ title: "已複製", body: request.text, level: "success", timeout: 2500 }); return; }
+    if (request.key !== context.key) return;
+    if (request.action === "created") cx.spawn(async cx => { await this.reveal(request.folder, context); cx.notify(); });
+    if (request.action === "paste") this.upload(async () => {
+      const files = await copiedFiles();
+      if (!files.length) throw new Error("沒有可以貼上的檔案。先在檔案總管選檔案並按 Ctrl+C，再貼一次。");
+      return files;
+    }, request.folder, cx);
+  }
+
+  async reveal(folder, context) {
+    if (!this.current(context)) return;
+    if (folder) this.folders.add(folder);
+    context.catchUp = true;
+    try { await this.loadFolder(folder, context); }
+    catch (e) { if (this.current(context)) this.error = String(e); }
+  }
+
+  upload(getFiles, folder, cx) {
+    const { context, root, on } = this;
+    this.uploads++;
+    cx.notify();
+    cx.spawn(async cx => {
+      try {
+        const names = await upload(await getFiles(), absolute(root, folder, on), on);
+        notify({ title: names.length === 1 ? `已放入 ${names[0]}` : `已放入 ${names.length} 個項目`,
+          body: `${on ? `${on}：` : ""}${absolute(root, folder, on)}`, level: "success", timeout: 5000 });
+        await this.reveal(folder, context);
+      } catch (e) { notify({ title: "檔案沒有放進去", body: String(e?.message ?? e), level: "error" }); }
+      finally { this.uploads--; cx.notify(); }
+    });
+  }
+
   expand() {
     const { picture, raw } = this.preview;
     openOverlay({ mod: "files-preview", kind: "dialog", width: 0.94, height: 0.94,
@@ -263,6 +312,9 @@ export default class Files extends View {
       const path = prefix ? `${prefix}/${entry.name}` : entry.name, open = this.folders.has(path), mark = this.marks[under(this.root, path)];
       out.push(h_flex().id(`file-${path}`).h(28).flex_none().pl(8 + depth * 18).pr(8).gap(7).items_center().rounded(7).cursor_pointer().hover(s => s.bg(t.hover))
         .on_click((_e, cx) => entry.dir ? this.toggle(path, cx) : this.show(path, cx))
+        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openMenu(this.target(path, entry.dir)); })
+        .on_drop((e, cx) => { cx.stop_propagation(); this.upload(() => e.paths, entry.dir ? path : prefix, cx); })
+        .drag_paths([absolute(this.root, path, this.on)], { on: this.on })
         .child(entry.dir ? svg(`mods/files-preview/chevron-${open ? "down" : "right"}.svg`).size(12).flex_none().text_color(t.dim) : div().w(12).flex_none())
         .child(svg(`mods/files-preview/${entry.dir ? "folder" : "file"}.svg`).size(14).flex_none().text_color(t.muted))
         .child(div().flex_1().min_w(0).truncate().child(entry.name))
@@ -273,9 +325,11 @@ export default class Files extends View {
   }
 
   render(cx) {
+    if (this.overlay) return this.overlay.render(theme());
     if (this.large) return this.renderLarge(theme());
     if (key() !== this.context?.key) this.refresh(cx);
     else this.refreshIfDue(cx);
+    this.takeRequest(cx);
     const t = theme();
     const expand = () => this.expand();
     const bare = props()?.bare === true;
@@ -287,10 +341,16 @@ export default class Files extends View {
         .when(Boolean(this.file), el => el.child(div().id("files-back").w(20).cursor_pointer().text_color(t.muted).on_click((_e, cx) => { this.show(null); cx.notify(); }).child("←")))
         .child((bare ? div().font_medium() : div().font_semibold()).child("Files"))
         .child(div().flex_1().min_w(0).truncate().text_right().text_size(bare ? 12.5 : 12).text_color(t.dim).child(this.file?.split("/").pop() ?? this.root?.split(/[\\/]/).pop() ?? ""))
+        .when(!this.file && Boolean(this.root), el => el.child(div().id("files-add").px(6).cursor_pointer().rounded(5).text_size(15).text_color(t.muted)
+          .hover(s => s.bg(t.hover).text_color(t.foreground)).on_click(() => openMenu(this.target("", true))).child("＋")))
         .when(Boolean(this.file), el => el.child(this.preview.toolbar(expand))))
-      .when(!this.file, el => el.child(v_flex().id("files-tree").track_scroll(this.treeScroll).flex_1().min_h(0).overflow_y_scrollbar().p(6).children(this.rows("", 0, [], t))
+      .when(!this.file, el => el.child(v_flex().id("files-tree").track_scroll(this.treeScroll).flex_1().min_h(0).overflow_y_scrollbar().p(6)
+        .when(Boolean(this.root), el => el.on_mouse_down("right", () => openMenu(this.target("", true)))
+          .on_drop((e, cx) => this.upload(() => e.paths, "", cx)))
+        .children(this.rows("", 0, [], t))
         .when(Boolean(this.error) || !this.entries.get("")?.length, el => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.error || (this.loading ? "Loading files…" : this.root ? "No files" : "No folder"))))
         .when(this.limited, el => el.child(div().p(8).text_size(11).text_color(t.dim).child("File list limited to 500 entries per folder and 5,000 total")))))
-      .when(Boolean(this.file), el => el.child(this.preview.body(expand)));
+      .when(Boolean(this.file), el => el.child(this.preview.body(expand)))
+      .when(this.uploads > 0, el => el.child(div().flex_none().px(14).py(7).border_t(1).border_color(t.border).text_size(12).text_color(t.muted).child("正在複製檔案…")));
   }
 }
