@@ -1,0 +1,52 @@
+# herdr-config
+
+我的 [Herdr](https://github.com/herdrdev/herdr-app) 桌面版設定，在 Windows、Herdr 0.1.21 上測試過。
+
+## 功能
+
+- **並排看不同機器的 agent**：右邊多一塊區域，可以開關、換 agent、往右或往下分割、放大、關閉。最右緣的小按鈕負責開關。
+- **agent 完成或需要回覆時，herdr 視窗跳到最上層**：縮到最小也會展開。鍵盤留在原本的程式，不會把正在打的字送進 agent。
+
+這兩個功能只在 `pair` 版面（設定裡叫「並排兩個 agent」）生效。
+
+## 安裝
+
+先裝好 Herdr 並開啟一次，然後：
+
+```powershell
+git clone https://github.com/bheadwei/herdr-config.git
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File herdr-config\install.ps1
+```
+
+```powershell
+herdr-app do layout.switch --name pair
+```
+
+右邊一開始是空的，從清單選要顯示的 agent。已經有 `pair` 版面的話，安裝時會先備份。只想更新功能、不動版面，加上 `-KeepLayout`。
+
+想關掉提示音：herdr 的 Settings → Alerts → Play sounds。
+
+## 改了設定之後存回來
+
+需要 Node.js：
+
+```powershell
+node export.mjs
+```
+
+右邊正在顯示哪個 agent 不會存進來，因為那會帶出機器名稱。
+
+## 內容
+
+| 路徑 | 用途 |
+|---|---|
+| `layouts/pair.json` | 版面 |
+| `mods/side-view/` | 右邊區域的按鈕、清單、分割 |
+| `mods/desktop-toast/` | 視窗內提示，以及把視窗叫到最上層（`raise.ps1`） |
+
+## 授權
+
+Apache-2.0。部分檔案改自 Herdr，見 `NOTICE`。

@@ -1,0 +1,12 @@
+herdr-config
+Personal layout and mods for Herdr (https://github.com/herdrdev/herdr-app).
+
+Parts of this repository are modified copies of files from Herdr, licensed
+under the Apache License 2.0 (see LICENSE):
+
+- layouts/pair.json: from layouts/main.json. Adds the side area and its button,
+  and uses the desktop-toast mod.
+- mods/desktop-toast/main.js: from mods/toast/main.js. Raises the Herdr window
+  and shows which agent finished or needs a reply.
+
+This project is not affiliated with or endorsed by Herdr.

@@ -1,0 +1,5 @@
+{
+  "place": "none",
+  "title": "Side view",
+  "palette": [{ "title": "顯示／隱藏右邊畫面", "command": "side-view.toggle", "words": "side split agent" }]
+}
