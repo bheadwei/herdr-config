@@ -1,7 +1,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { appHome, checking, focused, layout, nextCommand, notify, panes, props, readTextFile, run, shared, spaces, theme, writeTextFile } from "herdr";
-import { SIDE, cells, find, hide, pick, remove, reveal, show, split, terminalOf, zoom, zoomed } from "./tree.js";
+import { SIDE, cells, emptied, find, hide, pick, refill, remove, reveal, show, split, terminalOf, zoom, zoomed } from "./tree.js";
 import { Attention, arrived } from "./attention.js";
 
 // Not layout.set: arguments to run() may nest 16 levels at most, and a split goes deeper.
@@ -54,7 +54,10 @@ export default class SideView extends View {
     }
     if (checking() || props()?.role !== "rail") return;
     const attention = new Attention(cx => save(zoom(layout(), null), cx));
-    cx.timer.every(1000, cx => attention.check(cx));
+    cx.timer.every(1000, cx => {
+      this.refill(cx);
+      attention.check(cx);
+    });
     cx.spawn(async cx => {
       for (;;) {
         const command = await nextCommand();
@@ -63,6 +66,13 @@ export default class SideView extends View {
         if (command === "toggle") toggle(cx);
       }
     });
+  }
+
+  // 每次清空只補一次，存檔失敗時才不會每秒跳一次錯誤。
+  refill(cx) {
+    const gone = emptied(layout()).join();
+    if (gone && gone !== this.refilled) save(refill(layout()), cx);
+    this.refilled = gone;
   }
 
   button(t, id, icon, tip, action) {
