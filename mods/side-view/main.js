@@ -2,6 +2,7 @@ import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { appHome, checking, focused, layout, nextCommand, notify, panes, props, readTextFile, run, shared, spaces, theme, writeTextFile } from "herdr";
 import { SIDE, cells, find, hide, pick, remove, reveal, show, split, terminalOf, zoom, zoomed } from "./tree.js";
+import { Attention, arrived } from "./attention.js";
 
 // Not layout.set: arguments to run() may nest 16 levels at most, and a split goes deeper.
 function save(root, cx) {
@@ -47,7 +48,13 @@ function statusMark(t, status) {
 export default class SideView extends View {
   init(_props, cx) {
     this.pending = null;
+    if (props()?.role === "arrived") {
+      this.handle = cx.focus_handle();
+      this.handle.focus();
+    }
     if (checking() || props()?.role !== "rail") return;
+    const attention = new Attention(cx => save(zoom(layout(), null), cx));
+    cx.timer.every(1000, cx => attention.check(cx));
     cx.spawn(async cx => {
       for (;;) {
         const command = await nextCommand();
@@ -152,6 +159,7 @@ export default class SideView extends View {
     if (p.role === "rail") return this.rail(t);
     if (p.role === "head") return this.head(t, p.cell);
     if (p.role === "pick") return this.pick(t, p, cx);
+    if (p.role === "arrived") return arrived(this.handle);
     return div();
   }
 }
