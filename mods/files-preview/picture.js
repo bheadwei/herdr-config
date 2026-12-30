@@ -4,8 +4,8 @@ import * as fs from "fs/promises";
 import { exec, appHome, window, settings } from "herdr";
 
 const EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"];
-// exec 最多回傳 8 MiB，base64 會讓資料變大 1/3。
-const CHUNK = 6_000_000;
+// exec 最多收 8 MiB。從遠端回來的資料，Herdr 會再包一次 base64，所以總共變大約 1.8 倍。
+const CHUNK = 4_000_000;
 const MAX_BYTES = 6_000_000;
 const KEEP = 10;
 const FOLDER = "data/files-preview";
