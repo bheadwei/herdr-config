@@ -40,6 +40,11 @@ export const show = (root, cell, terminal) => update(root, cell, c => ({ ...c, c
 
 export const pick = (root, cell) => update(root, cell, c => ({ ...c, children: [c.children[0], body(cell, null, terminalOf(c))] }));
 
+// herdr 會在程式結束時把它的區塊從版面拿掉，那一格就只剩標題。換回選單才有東西可選。
+export const emptied = root => cells(find(root, SIDE) ?? {}).filter(c => !c.children?.[1]).map(c => c.id);
+
+export const refill = root => emptied(root).reduce((r, cell) => show(r, cell, null), root);
+
 export function split(root, cell, direction) {
   const type = direction === "down" ? "column" : "row";
   const n = nextNumber(root);
