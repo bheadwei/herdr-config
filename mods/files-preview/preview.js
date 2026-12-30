@@ -3,6 +3,7 @@ import { div, image } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, TextView } from "gpui-base";
 import { readTextFile, theme, settings } from "herdr";
 import { loadPicture, isPicture, extension } from "./picture.js";
+import { isOffice } from "./office.js";
 import { drawPage, isPdf, loadPdf } from "./pdf.js";
 
 const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", toml: "yaml", jsonc: "json", svelte: "html", vue: "html" };
@@ -24,7 +25,7 @@ export class Preview {
     this.code?.release();
     this.code = this.markdown = this.picture = this.pdf = this.error = this.request = null;
     this.actualSize = false;
-    this.wholePage = false;
+    this.wholePage = this.converting = false;
     this.resetZoom();
   }
 
@@ -41,7 +42,8 @@ export class Preview {
         if (isPicture(path)) {
           const loaded = await loadPicture(path, on);
           if (this.request === request) this.picture = loaded;
-        } else if (isPdf(path)) {
+        } else if (isPdf(path) || isOffice(path)) {
+          this.converting = isOffice(path);
           const id = await loadPdf(path, on);
           if (this.request !== request) return;
           this.pdf = { id, page: 1, count: 0, pages: new Map() };
@@ -51,7 +53,7 @@ export class Preview {
           if (this.request === request) this.showText(path, text);
         }
       } catch (e) {
-        if (this.request === request) this.error = isPicture(path) || isPdf(path) ? String(e?.message ?? e) : "無法預覽這個檔案（不是文字檔、太大，或讀不到）";
+        if (this.request === request) this.error = isPicture(path) || isPdf(path) || isOffice(path) ? String(e?.message ?? e) : "無法預覽這個檔案（不是文字檔、太大，或讀不到）";
       } finally { cx.notify(); }
     });
   }
@@ -147,7 +149,7 @@ export class Preview {
       const font = settings();
       return this.zoomable(Editor.new(this.code).font_family(font.font_family).text_size(font.font_size * this.zoom).size_full());
     }
-    return div().p(12).text_color(t.dim).child(this.error || "讀取中…");
+    return div().p(12).text_color(t.dim).child(this.error || (this.converting ? "轉換中，第一次會比較久…" : "讀取中…"));
   }
 
   zoomBy(e, limits) {

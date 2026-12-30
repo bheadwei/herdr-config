@@ -11,7 +11,7 @@
   - 正在用 herdr 的話，等鍵盤和滑鼠停 2 秒才切。切過去後先按 Enter 或點一下畫面，才會開始輸入。
   - 左邊的 agent 或正在輸入的 agent 自己也在等回覆時，先不切，等它處理完。
   - 每次停下來只切一次，切走之後不會再被拉回去。
-- **Files 面板直接預覽圖片、PDF 和 Markdown**：遠端機器上的檔案也可以。點圖片或「放大」會開大視窗，Markdown 可以切回原始碼。
+- **Files 面板直接預覽圖片、PDF、Office 檔案和 Markdown**：遠端機器上的檔案也可以。點圖片或「放大」會開大視窗，Markdown 可以切回原始碼。
   - **Ctrl＋滾輪**放大縮小，圖片和 PDF 會以游標的位置為中心；按標題列的百分比回到原本大小。
   - PDF 用「‹ ›」翻頁，可以切換符合寬度或整頁；在大視窗裡也能用左右鍵或 Page Up／Page Down。
 - **Files 面板可以直接操作檔案**：
@@ -63,9 +63,10 @@ node export.mjs
 ## 預覽的限制
 
 - 圖片支援 png、jpg、gif、webp、bmp、svg，上限 6 MB。
+- Word、Excel、PowerPoint 要先在這台電腦安裝 [LibreOffice](https://www.libreoffice.org/)，用它轉成 PDF 再顯示，排版可能和 Microsoft Office 有點不同。Excel 每頁放得下所有欄位，每張工作表只顯示前 1000 列，隱藏的工作表不顯示。有密碼的打不開。
 - PDF 用 Windows 內建的功能顯示，上限 60 MB。只能看，不能選字或搜尋；有密碼的打不開。
 - HTML，以及 Markdown 裡嵌的圖片不會顯示。
-- 看過的檔案會暫存在本機的 herdr 資料夾：圖片最近 10 張在 `data/files-preview/`，PDF 最近 3 份在 `data/files-preview-pdf/`。
+- 看過的檔案會暫存在本機的 herdr 資料夾：圖片最近 10 張在 `data/files-preview/`，PDF 和 Office 檔案最近 3 份在 `data/files-preview-pdf/`。LibreOffice 轉檔用的設定在 `data/files-preview-office/`。
 
 ## 檔案操作的限制
 

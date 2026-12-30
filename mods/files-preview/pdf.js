@@ -1,6 +1,7 @@
-// PDF 先存一份到 data/files-preview-pdf，再請 Windows 內建的 PDF 功能把要看的那一頁畫成圖片。
+// PDF（或轉成 PDF 的 Office 檔案）先存一份到 data/files-preview-pdf，再請 Windows 內建的 PDF 功能把要看的那一頁畫成圖片。
 import * as fs from "fs/promises";
 import { exec, appHome, window } from "herdr";
+import { isOffice, officeToPdf } from "./office.js";
 import { extension, pictureSize, readBytes } from "./picture.js";
 
 const MAX_BYTES = 60_000_000;
@@ -17,13 +18,18 @@ async function dropOld(folder) {
   for (const name of names) if (!keep.has(idOf(name))) await fs.unlink(`${folder}/${name}`);
 }
 
-/** 存一份 PDF，回傳之後給 drawPage 用的代號；錯誤訊息可以直接給使用者看。 */
+/** 存一份 PDF 或 Office 檔案，回傳之後給 drawPage 用的代號；錯誤訊息可以直接給使用者看。 */
 export async function loadPdf(path, on) {
   if (window()?.platform !== "windows") throw new Error("PDF 預覽只能在 Windows 版的 Herdr 使用");
-  const bytes = await readBytes(path, on, MAX_BYTES, "個 PDF 檔案");
+  const bytes = await readBytes(path, on, MAX_BYTES, "個檔案");
   const folder = `${appHome()}/${FOLDER}`, id = String(Date.now());
   await fs.mkdir(folder, { recursive: true });
-  await fs.writeFile(`${folder}/${id}.pdf`, bytes);
+  if (isOffice(path)) {
+    const source = `${folder}/${id}.${extension(path)}`;
+    await fs.writeFile(source, bytes);
+    try { await officeToPdf(source, `${folder}/${id}.pdf`); }
+    finally { await fs.unlink(source).catch(() => {}); }
+  } else await fs.writeFile(`${folder}/${id}.pdf`, bytes);
   await dropOld(folder);
   return id;
 }
