@@ -9,7 +9,7 @@ const repo = dirname(fileURLToPath(import.meta.url));
 const herdr = process.env.HERDR_APP_HOME ?? join(homedir(), ".config", "herdr-app");
 
 const files = {
-  "side-view": ["main.js", "tree.js", "mod.json"],
+  "side-view": ["main.js", "tree.js", "attention.js", "wait-idle.ps1", "mod.json"],
   "desktop-toast": ["main.js", "raise.ps1", "mod.json"],
   "files-preview": ["main.js", "preview.js", "picture.js", "actions.js", "dialogs.js", "mod.json", "chevron-down.svg", "chevron-right.svg", "file.svg", "folder.svg"],
 };
