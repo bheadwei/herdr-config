@@ -1,8 +1,7 @@
 # Draws one page of a PDF as a PNG with the PDF reader built into Windows, and prints how many pages there are.
-param([string]$Pdf, [string]$Out, [uint32]$Page)
+param([string]$Pdf, [string]$Out, [uint32]$Page, [int]$Width)
 $ErrorActionPreference = 'Stop'
-$MaxWidth = 1600
-$MaxHeight = 2600
+$MaxHeight = 4800
 
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $null = [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime]
@@ -36,7 +35,7 @@ try {
 
   $options = New-Object Windows.Data.Pdf.PdfPageRenderOptions
   $size = $sheet.Size
-  $options.DestinationWidth = [uint32][Math]::Max(1, [Math]::Floor([Math]::Min($MaxWidth, $MaxHeight * $size.Width / $size.Height)))
+  $options.DestinationWidth = [uint32][Math]::Max(1, [Math]::Floor([Math]::Min($Width, $MaxHeight * $size.Width / $size.Height)))
   $null = $action.Invoke($null, @($sheet.RenderToStreamAsync($stream, $options))).Wait(-1)
   try { $stream.Dispose() } catch { }
   $doc.PageCount

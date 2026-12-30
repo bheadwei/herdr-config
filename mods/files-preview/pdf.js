@@ -28,11 +28,11 @@ export async function loadPdf(path, on) {
   return id;
 }
 
-/** 畫第 page 頁（從 1 開始），回傳 { path, width, height, count }，count 是總頁數。 */
-export async function drawPage(id, page) {
+/** 把第 page 頁（從 1 開始）畫成 pixels 寬，回傳 { path, width, height, count }，count 是總頁數。 */
+export async function drawPage(id, page, pixels) {
   const folder = `${appHome()}/${FOLDER}`, name = `${id}-${page}-${Math.random().toString(36).slice(2, 8)}.png`;
   const r = await exec("powershell", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-File", `${appHome()}/mods/files-preview/pdf.ps1`,
-    "-Pdf", `${folder}/${id}.pdf`, "-Out", `${folder}/${name}`, "-Page", String(page)], { timeout: 60000 });
+    "-Pdf", `${folder}/${id}.pdf`, "-Out", `${folder}/${name}`, "-Page", String(page), "-Width", String(pixels)], { timeout: 60000 });
   if (r.code === 4) throw new Error("這個 PDF 有密碼，無法預覽");
   if (r.code !== 0) {
     console.warn(`files-preview: pdf: ${r.stderr.trim()}`);
