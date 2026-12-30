@@ -1,4 +1,4 @@
-// Based on Herdr's own Files panel (Apache-2.0). Changed: pictures and rendered Markdown, also from other machines, a larger view, and a menu to copy paths, create, upload and delete files.
+// Based on Herdr's own Files panel (Apache-2.0). Changed: pictures, PDFs and rendered Markdown, also from other machines, a larger view, and a menu to copy paths, create, upload and delete files.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, focused, exec, watchFolder, theme, settings, window, props, openOverlay, closeOverlay, shared, setShared, notify } from "herdr";
@@ -91,7 +91,7 @@ export default class Files extends View {
     if (props()?.remove) { this.overlay = new DeleteDialog(cx); return; }
     this.preview = new Preview();
     const view = props()?.view;
-    if (view) { this.large = view; this.preview.raw = view.raw; this.preview.open(view.path, view.on, cx, view.picture); return; }
+    if (view) { this.large = view; this.preview.raw = view.raw; this.preview.open(view.path, view.on, cx, view); if (view.pdf) { this.handle = cx.focus_handle(); this.handle.focus(); } return; }
     this.id = `${Date.now()}-${Math.random()}`;
     this.uploads = this.deletes = 0;
     this.saved = new Map();
@@ -314,13 +314,21 @@ export default class Files extends View {
   }
 
   expand() {
-    const { picture, raw } = this.preview;
+    const { picture, raw } = this.preview, pdf = this.preview.pdf;
     openOverlay({ mod: "files-preview", kind: "dialog", width: 0.94, height: 0.94,
-      props: { view: { path: under(this.root, this.file), on: this.on, picture, raw } } });
+      props: { view: { path: under(this.root, this.file), on: this.on, picture, raw,
+        ...(pdf && picture ? { pdf: { id: pdf.id, page: pdf.page, count: pdf.count } } : {}) } } });
   }
 
   renderLarge(t) {
-    return v_flex().id("files-large").size_full().min_h(0).overflow_hidden().bg(t.background).text_color(t.foreground).text_size(14)
+    return v_flex().id("files-large")
+      .when(Boolean(this.handle), el => el.track_focus(this.handle).on_key_down((e, cx) => {
+        const by = { left: -1, pageup: -1, right: 1, pagedown: 1 }[e.key];
+        if (!by) return;
+        this.preview.turn(by, cx);
+        cx.stop_propagation();
+      }))
+      .size_full().min_h(0).overflow_hidden().bg(t.background).text_color(t.foreground).text_size(14)
       .child(h_flex().h(40).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
         .child(div().flex_1().min_w(0).truncate().text_size(13).child(this.large.path.split(/[\\/]/).pop()))
         .child(this.preview.toolbar(null))

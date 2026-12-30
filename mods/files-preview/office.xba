@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE script:module PUBLIC "-//OpenOffice.org//DTD OfficeDocument 1.0//EN" "module.dtd">
+<script:module xmlns:script="http://openoffice.org/2000/script" script:name="Preview" script:language="StarBasic">
+Const MAX_ROWS = 1000
+
+' Saves the document named in job.txt as a PDF. office.js writes job.txt and starts this.
+Sub Convert
+  Dim folder As String, source As String, target As String, n As Integer, doc As Object
+  On Error Goto Done
+  folder = createUnoService("com.sun.star.util.PathSubstitution").substituteVariables("$(user)", True)
+  n = FreeFile
+  Open folder &amp; "/job.txt" For Input As #n
+  Line Input #n, source
+  Line Input #n, target
+  Close #n
+  ' 0 = never run the document's macros, 0 = never fetch its links.
+  doc = StarDesktop.loadComponentFromURL(source, "_blank", 0, Array(Setting("Hidden", True), Setting("MacroExecutionMode", 0), Setting("UpdateDocMode", 0)))
+  If Not IsNull(doc) Then
+    If doc.supportsService("com.sun.star.sheet.SpreadsheetDocument") Then
+      FitSheets(doc)
+      Save(doc, target, "calc_pdf_Export")
+    ElseIf doc.supportsService("com.sun.star.presentation.PresentationDocument") Then
+      Save(doc, target, "impress_pdf_Export")
+    Else
+      Save(doc, target, "writer_pdf_Export")
+    End If
+    doc.close(True)
+  End If
+Done:
+  If Err &lt;&gt; 0 Then
+    n = FreeFile
+    Open folder &amp; "/error.txt" For Output As #n
+    Print #n, Err &amp; " line " &amp; Erl &amp; ": " &amp; Error
+    Close #n
+  End If
+  StarDesktop.terminate()
+End Sub
+
+Function Setting(name As String, value) As Object
+  Dim p As New com.sun.star.beans.PropertyValue
+  p.Name = name
+  p.Value = value
+  Setting = p
+End Function
+
+Sub Save(doc As Object, target As String, filter As String)
+  doc.storeToURL(target, Array(Setting("FilterName", filter)))
+End Sub
+
+' Every column on one landscape page, the sheet's name on top, and print areas ignored.
+' Long sheets stop at MAX_ROWS: laying out tens of thousands of rows takes minutes.
+Sub FitSheets(doc As Object)
+  Dim i As Integer, sheet As Object, page As Object, header As Object, field As Object, used As Object
+  Dim nothingSet()
+  For i = 0 To doc.Sheets.Count - 1
+    sheet = doc.Sheets.getByIndex(i)
+    used = sheet.createCursor()
+    used.gotoEndOfUsedArea(False)
+    used = used.RangeAddress
+    sheet.setPrintAreas(nothingSet())
+    sheet.removeAllManualPageBreaks()
+    page = doc.createInstance("com.sun.star.style.PageStyle")
+    doc.StyleFamilies.getByName("PageStyles").insertByName("Preview" &amp; i, page)
+    sheet.PageStyle = "Preview" &amp; i
+    page.IsLandscape = True
+    page.Width = 29700
+    page.Height = 21000
+    page.LeftMargin = 700
+    page.RightMargin = 700
+    page.TopMargin = 700
+    page.BottomMargin = 700
+    page.ScaleToPagesX = 1
+    page.ScaleToPagesY = 0
+    page.FooterIsOn = False
+    page.HeaderIsOn = True
+    page.HeaderIsShared = True
+    header = page.RightPageHeaderContent
+    header.LeftText.setString("")
+    header.CenterText.setString("")
+    header.RightText.setString("")
+    If used.EndRow &gt;= MAX_ROWS Then
+      sheet.getCellRangeByPosition(0, MAX_ROWS, 0, used.EndRow).Rows.IsVisible = False
+      header.RightText.setString("只顯示前 " &amp; MAX_ROWS &amp; " 列")
+    End If
+    field = doc.createInstance("com.sun.star.text.TextField.SheetName")
+    header.LeftText.insertTextContent(header.LeftText.createTextCursor(), field, False)
+    page.RightPageHeaderContent = header
+  Next i
+End Sub
+</script:module>
